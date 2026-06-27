@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Download — PixelFlow</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg: #040406;
+            --glass: rgba(255, 255, 255, .055);
+            --text: #f3f4f6;
+            --text-dim: #8b9099;
+            --cyan: #5fd4ff;
+            --violet: #a78bfa;
+            --magenta: #ff8fd6;
+            --emerald: #3eeb9e;
+            --emerald-2: #00c389;
+            --gold: #ffd97d;
+            --ring-thick: 2.5px;
+            --btn-h: 66px;
+            --btn-w: 222px;
+            --radius-pill: 999px;
+            --ease-soft: cubic-bezier(.22, .61, .36, 1);
+            --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box
+        }
+
+        html,
+        body {
+            height: 100%;
+            background: var(--bg);
+            overflow: hidden;
+            font-family: var(--font-ui)
+        }
+
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative
+        }
+
+        #noiseCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: .038;
+            pointer-events: none;
+            mix-blend-mode: overlay;
+            z-index: 1
+        }
+
+        .vignette {
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 45%, transparent 0%, transparent 30%, rgba(0, 0, 0, .62) 100%)
+        }
+
+        .bg-bloom {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0
+        }
+
+        .bg-bloom-inner {
+            position: absolute;
+            inset: 0;
+            transition: background .7s ease
+        }
+
+        .motes {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            overflow: hidden
+        }
+
+        .mote {
+            position: absolute;
+            bottom: -10px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .4);
+            animation: float-up linear infinite
+        }
+
+        @keyframes float-up {
+            0% {
+                transform: translateY(0) translateX(0);
+                opacity: 0
+            }
+
+            8% {
+                opacity: .4
+            }
+
+            92% {
+                opacity: .15
+            }
+
+            100% {
+                transform: translateY(-110vh) translateX(var(--drift, 20px));
+                opacity: 0
+            }
+        }
+
+        .stage {
+            position: relative;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 22px;
+            padding: 24px
+        }
+
+        .eyebrow {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            letter-spacing: .18em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            opacity: .45
+        }
+
+        .dl-btn {
+            --intensity: 0;
+            --ring-color: var(--cyan);
+            position: relative;
+            width: var(--btn-w);
+            height: var(--btn-h);
+            border: none;
+            outline: none;
+            cursor: pointer;
+            border-radius: var(--radius-pill);
+            background: transparent;
+            -webkit-tap-highlight-color: transparent;
+            transform-style: preserve-3d;
+        }
+
+        .dl-btn:focus-visible .dl-glass {
+            box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--cyan) !important
+        }
+
+        .dl-glow {
+            position: absolute;
+            inset: -30px;
+            border-radius: inherit;
+            background: radial-gradient(circle, color-mix(in srgb, var(--ring-color) 34%, transparent) 0%, transparent 70%);
+            filter: blur(14px);
+            opacity: calc(.28 + var(--intensity) * .58);
+            animation: breathe 4s ease-in-out infinite;
+            z-index: 0;
+            transition: opacity .5s ease
+        }
+
+        @keyframes breathe {
+
+            0%,
+            100% {
+                transform: scale(.92);
+                opacity: .45
+            }
+
+            50% {
+                transform: scale(1.08);
+                opacity: .88
+            }
+        }
+
+        .dl-aurora {
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            overflow: hidden;
+            z-index: 1
+        }
+
+        .dl-aurora::before {
+            content: '';
+            position: absolute;
+            inset: -60%;
+            background: conic-gradient(from 0deg, var(--cyan), var(--violet), var(--magenta), var(--cyan));
+            animation: spin 8s linear infinite
+        }
+
+        .dl-aurora.is-success::before {
+            background: conic-gradient(from 0deg, var(--emerald), #9dffd8, var(--gold), var(--emerald-2), var(--emerald));
+            animation: spin 2s linear infinite
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        .dl-glass {
+            position: absolute;
+            inset: var(--ring-thick);
+            border-radius: inherit;
+            z-index: 2;
+            background:
+                radial-gradient(ellipse 110% 80% at var(--fx, 50%) var(--fy, 28%), rgba(255, 255, 255, calc(.06+var(--fresnel, 0)*.13)) 0%, transparent 65%),
+                linear-gradient(168deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, .02) 38%, rgba(255, 255, 255, .058) 100%),
+                var(--glass);
+            backdrop-filter: blur(22px) saturate(165%);
+            -webkit-backdrop-filter: blur(22px) saturate(165%);
+            box-shadow:
+                inset 0 1.5px 1px rgba(255, 255, 255, .26),
+                inset 0 -14px 22px rgba(0, 0, 0, .3),
+                0 22px 52px -16px rgba(0, 0, 0, .72),
+                0 2px 12px rgba(0, 0, 0, .38);
+            transition: box-shadow .3s var(--ease-soft)
+        }
+
+        .dl-glass::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            background: linear-gradient(102deg, transparent 26%, rgba(255, 255, 255, .1) 50%, transparent 74%);
+            background-size: 200% 100%;
+            animation: shimmer 8.5s ease-in-out infinite;
+            pointer-events: none;
+            mix-blend-mode: screen
+        }
+
+        @keyframes shimmer {
+
+            0%,
+            100% {
+                background-position: -100% 0
+            }
+
+            50% {
+                background-position: 200% 0
+            }
+        }
+
+        .dl-caustics {
+            position: absolute;
+            inset: var(--ring-thick);
+            border-radius: inherit;
+            z-index: 2;
+            overflow: hidden;
+            pointer-events: none;
+            mix-blend-mode: screen;
+            opacity: .14
+        }
+
+        .dl-caustics::before {
+            content: '';
+            position: absolute;
+            inset: -40%;
+            background:
+                radial-gradient(ellipse 38% 24% at 32% 42%, rgba(95, 212, 255, .65) 0%, transparent 60%),
+                radial-gradient(ellipse 28% 20% at 68% 62%, rgba(167, 139, 250, .55) 0%, transparent 55%),
+                radial-gradient(ellipse 24% 30% at 54% 24%, rgba(255, 143, 214, .45) 0%, transparent 50%);
+            animation: caustic 13s ease-in-out infinite;
+            filter: blur(5px)
+        }
+
+        @keyframes caustic {
+            0% {
+                transform: rotate(0deg) scale(1)
+            }
+
+            33% {
+                transform: rotate(7deg) scale(1.04)
+            }
+
+            66% {
+                transform: rotate(-5deg) scale(.97)
+            }
+
+            100% {
+                transform: rotate(0deg) scale(1)
+            }
+        }
+
+        .dl-sheen {
+            position: absolute;
+            inset: var(--ring-thick);
+            border-radius: inherit;
+            z-index: 3;
+            overflow: hidden;
+            pointer-events: none;
+            mix-blend-mode: screen
+        }
+
+        .dl-sheen::before {
+            content: '';
+            position: absolute;
+            top: -40%;
+            bottom: -40%;
+            width: 44%;
+            left: var(--sheen-x, -60%);
+            background: linear-gradient(98deg, transparent, rgba(255, 255, 255, .18), transparent);
+            transform: skewX(-18deg);
+            transition: left .42s var(--ease-soft)
+        }
+
+        .dl-btn.idle .dl-sheen::before {
+            animation: idle-sweep 6.2s ease-in-out infinite
+        }
+
+        @keyframes idle-sweep {
+
+            0%,
+            100% {
+                left: -60%
+            }
+
+            50% {
+                left: 120%
+            }
+        }
+
+        .dl-flash {
+            position: absolute;
+            inset: -24px;
+            border-radius: inherit;
+            z-index: 8;
+            opacity: 0;
+            pointer-events: none;
+            filter: blur(1px)
+        }
+
+        .dl-content {
+            position: relative;
+            z-index: 4;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: var(--text)
+        }
+
+        .dl-icon {
+            position: relative;
+            width: 21px;
+            height: 21px;
+            flex: 0 0 auto
+        }
+
+        .dl-icon svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%
+        }
+
+        .ic-check path {
+            stroke: var(--emerald);
+            stroke-width: 2.4;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            stroke-dasharray: 30;
+            stroke-dashoffset: 30;
+        }
+
+        .ic-check {
+            opacity: 0
+        }
+
+        .dl-label {
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: .01em;
+            white-space: nowrap
+        }
+
+        .dl-percent {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-mono);
+            font-weight: 600;
+            font-size: 17px;
+            opacity: 0;
+            letter-spacing: .04em;
+            color: var(--text);
+            text-shadow: 0 0 16px color-mix(in srgb, var(--ring-color) 80%, transparent)
+        }
+
+        .dl-ring {
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+            opacity: 0;
+            pointer-events: none;
+            transform: rotate(-90deg)
+        }
+
+        .dl-ring__track {
+            fill: none;
+            stroke: rgba(255, 255, 255, .07);
+            stroke-width: 2.5
+        }
+
+        .dl-ring__progress {
+            fill: none;
+            stroke: var(--ring-color);
+            stroke-width: 2.5;
+            stroke-linecap: round
+        }
+
+        .dl-ring__comet-wrap {
+            transform-origin: 60px 60px
+        }
+
+        .dl-ring__comet-bloom {
+            fill: var(--ring-color);
+            opacity: .4
+        }
+
+        .dl-ring__comet-core {
+            fill: #fff
+        }
+
+        .dl-status {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--text-dim);
+            letter-spacing: .05em;
+            height: 18px;
+            position: relative;
+            overflow: hidden;
+        }
+
+
+
+
+        .dl-status-inner {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .dl-status.is-success .dl-status-inner {
+            color: var(--emerald)
+        }
+
+        @media(prefers-reduced-motion:reduce) {
+
+            .dl-aurora::before,
+            .mote,
+            .dl-glow,
+            .dl-btn.idle .dl-sheen::before,
+            .dl-glass::after,
+            .dl-caustics::before {
+                animation: none !important
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="noiseCanvas"></canvas>
+    <div class="vignette"></div>
+    <div class="bg-bloom" id="bgBloom">
+        <div class="bg-bloom-inner" id="bgBloomInner"></div>
+    </div>
+    <div class="motes" id="motes"></div>
+
+    <div class="stage">
+        <div class="eyebrow">PixelFlow</div>
+
+        <button class="dl-btn idle" id="dlBtn" aria-label="Download file">
+            <span class="dl-glow"></span>
+            <span class="dl-aurora" id="aurora"></span>
+            <span class="dl-glass" id="glassEl"></span>
+            <span class="dl-caustics"></span>
+            <span class="dl-sheen" id="sheenEl"></span>
+            <span class="dl-flash" id="dlFlash"></span>
+
+            <svg class="dl-ring" id="ring" viewBox="0 0 120 120" aria-hidden="true">
+                <defs>
+                    <filter id="gf" x="-80%" y="-80%" width="260%" height="260%">
+                        <feGaussianBlur stdDeviation="2.4" result="b" />
+                        <feMerge>
+                            <feMergeNode in="b" />
+                            <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                    </filter>
+                    <filter id="gf2" x="-150%" y="-150%" width="400%" height="400%">
+                        <feGaussianBlur stdDeviation="4" result="b" />
+                        <feMerge>
+                            <feMergeNode in="b" />
+                            <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                    </filter>
+                </defs>
+                <circle class="dl-ring__track" cx="60" cy="60" r="52" />
+                <circle class="dl-ring__progress" id="ringProg" cx="60" cy="60" r="52"
+                    style="stroke-dasharray:326.73;stroke-dashoffset:326.73;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--ring-color) 80%,transparent))" />
+                <g class="dl-ring__comet-wrap" id="cometWrap">
+                    <circle class="dl-ring__comet-bloom" cx="60" cy="8" r="8" filter="url(#gf2)" />
+                    <circle class="dl-ring__comet-core" cx="60" cy="8" r="2.8" filter="url(#gf)" />
+                </g>
+            </svg>
+
+            <span class="dl-content">
+                <span class="dl-icon" id="dlIcon">
+                    <svg viewBox="0 0 24 24" fill="none" class="ic-download">
+                        <path d="M12 3v11" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                        <path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                            stroke-linejoin="round" />
+                        <path d="M5 19h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                    </svg>
+                    <svg viewBox="0 0 24 24" class="ic-check" id="checkSvg">
+                        <path id="checkPath" d="M4 12.5l5.2 5.2L20 6.4" />
+                    </svg>
+                </span>
+                <span class="dl-label" id="dlLabel">Download</span>
+                <span class="dl-percent" id="dlPercent">0%</span>
+            </span>
+        </button>
+
+        <div class="dl-status" id="dlStatus">
+            <div class="dl-status-inner" id="dlStatusInner">Ready when you are</div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script>
+        (function () {
+            "use strict";
+
+            (function () {
+                var c = document.getElementById('noiseCanvas'), ctx = c.getContext('2d');
+                function sz() {
+                    c.width = innerWidth; c.height = innerHeight;
+                    var img = ctx.createImageData(c.width, c.height);
+                    for (var i = 0; i < img.data.length; i += 4) { var v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+                    ctx.putImageData(img, 0, 0);
+                } sz();
+                window.addEventListener('resize', sz, { passive: true });
+            })();
+
+            (function () {
+                var host = document.getElementById('motes'), n = window.innerWidth < 600 ? 10 : 20;
+                for (var i = 0; i < n; i++) {
+                    var m = document.createElement('span'); m.className = 'mote';
+                    var s = (Math.random() * 1.6 + 0.8).toFixed(1);
+                    m.style.cssText = 'width:' + s + 'px;height:' + s + 'px;left:' + (Math.random() * 100) + 'vw;animation-duration:' + (Math.random() * 12 + 10) + 's;animation-delay:' + (Math.random() * -26) + 's';
+                    m.style.setProperty('--drift', (Math.random() * 60 - 30) + 'px');
+                    host.appendChild(m);
+                }
+            })();
+
+            var btn = document.getElementById('dlBtn');
+            var aurora = document.getElementById('aurora');
+            var glassEl = document.getElementById('glassEl');
+            var sheenEl = document.getElementById('sheenEl');
+            var dlIcon = document.getElementById('dlIcon');
+            var dlLabel = document.getElementById('dlLabel');
+            var dlPercent = document.getElementById('dlPercent');
+            var dlStatus = document.getElementById('dlStatus');
+            var dlStatusInner = document.getElementById('dlStatusInner');
+            var ring = document.getElementById('ring');
+            var ringProg = document.getElementById('ringProg');
+            var cometWrap = document.getElementById('cometWrap');
+            var dlFlash = document.getElementById('dlFlash');
+            var bgBloom = document.getElementById('bgBloom');
+            var bgBloomInner = document.getElementById('bgBloomInner');
+            var iconDownload = dlIcon.querySelector('.ic-download');
+            var checkSvg = document.getElementById('checkSvg');
+            var checkPath = document.getElementById('checkPath');
+
+            var CIRC = 326.73;
+            var state = 'idle';
+            var statusTween = null;
+
+            function setStatus(txt, ok) {
+                if (dlStatusInner.textContent === txt) return;
+                dlStatus.classList.toggle('is-success', !!ok);
+                if (statusTween) statusTween.kill();
+                statusTween = gsap.timeline()
+                    .to(dlStatusInner, { y: -10, opacity: 0, duration: .14, ease: 'power2.in' })
+                    .call(function () { dlStatusInner.textContent = txt })
+                    .fromTo(dlStatusInner, { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: .18, ease: 'power2.out' });
+            }
+
+          
+
+            function setBgEnergy(frac) {
+                gsap.to(bgBloom, { opacity: frac * .65, duration: .5, overwrite: 'auto' });
+                bgBloomInner.style.background = 'radial-gradient(ellipse 60% 42% at 50% 56%,rgba(95,212,255,' + (frac * .09) + ') 0%,transparent 100%)';
+            }
+
+            function supernova() {
+                var bRect = btn.getBoundingClientRect();
+                var cx = bRect.left + bRect.width / 2;
+                var cy = bRect.top + bRect.height / 2;
+                var size = bRect.width;
+
+                dlFlash.style.background = 'radial-gradient(circle,rgba(255,255,255,.98) 0%,rgba(62,235,158,.55) 32%,rgba(95,212,255,.22) 60%,transparent 80%)';
+                gsap.set(dlFlash, { opacity: 0, scale: .6 });
+                gsap.to(dlFlash, {
+                    opacity: 1, scale: 1.9, duration: .1, ease: 'power4.in',
+                    onComplete: function () {
+                        gsap.to(dlFlash, { opacity: 0, scale: 3.5, duration: .7, ease: 'expo.out' });
+                    }
+                });
+
+                var ringDefs = [
+                    { color: 'rgba(255,255,255,.85)', delay: 0, width: 1.5 },
+                    { color: 'rgba(62,235,158,.65)', delay: .07, width: 1.2 },
+                    { color: 'rgba(95,212,255,.45)', delay: .14, width: 1.0 },
+                    { color: 'rgba(255,217,125,.35)', delay: .22, width: .8 }
+                ];
+                ringDefs.forEach(function (cfg) {
+                    var el = document.createElement('div');
+                    el.style.cssText = [
+                        'position:fixed',
+                        'left:' + cx + 'px', 'top:' + cy + 'px',
+                        'width:' + size + 'px', 'height:' + size + 'px',
+                        'margin-left:' + (-size / 2) + 'px', 'margin-top:' + (-size / 2) + 'px',
+                        'border-radius:50%',
+                        'border:' + cfg.width + 'px solid ' + cfg.color,
+                        'box-shadow:0 0 12px ' + cfg.color.replace(/[\d.]+\)$/, '1)'),
+                        'pointer-events:none',
+                        'z-index:9999',
+                        'transform:scale(0)'
+                    ].join(';');
+                    document.body.appendChild(el);
+                    gsap.to(el, {
+                        scale: 5.5, opacity: 0, delay: cfg.delay,
+                        duration: 1.1, ease: 'power2.out',
+                        onComplete: function () { el.remove() }
+                    });
+                });
+
+                var palette = ['#3eeb9e', '#9dffd8', '#ffd97d', '#fff', '#5fd4ff', '#a78bfa'];
+                for (var i = 0; i < 28; i++) {
+                    (function () {
+                        var d = document.createElement('div');
+                        var hue = palette[Math.floor(Math.random() * palette.length)];
+                        var s = Math.random() * 2.8 + 1;
+                        var ang = Math.random() * Math.PI * 2;
+                        var r = 28 + Math.random() * 100;
+                        var lift = -(10 + Math.random() * 55);
+                        d.style.cssText = [
+                            'position:fixed',
+                            'left:' + (cx - s / 2) + 'px', 'top:' + (cy - s / 2) + 'px',
+                            'width:' + s + 'px', 'height:' + s + 'px',
+                            'border-radius:50%',
+                            'background:' + hue,
+                            'box-shadow:0 0 5px ' + hue + ',0 0 12px ' + hue,
+                            'z-index:9999', 'pointer-events:none'
+                        ].join(';');
+                        document.body.appendChild(d);
+                        gsap.to(d, {
+                            x: Math.cos(ang) * r, y: Math.sin(ang) * r + lift,
+                            opacity: 0, scale: 0,
+                            delay: .02 + Math.random() * .22,
+                            duration: .5 + Math.random() * .6,
+                            ease: 'power2.out',
+                            onComplete: function () { d.remove() }
+                        });
+                    })();
+                }
+
+                bgBloomInner.style.background = 'radial-gradient(ellipse 70% 52% at 50% 56%,rgba(62,235,158,.16) 0%,transparent 100%)';
+                gsap.to(bgBloom, { opacity: 1, duration: .5 });
+                gsap.to(bgBloom, { opacity: 0, duration: 3, delay: .6 });
+            }
+
+            var qx = gsap.quickTo(dlIcon, 'x', { duration: .36, ease: 'elastic.out(1,.5)' });
+            var qy = gsap.quickTo(dlIcon, 'y', { duration: .36, ease: 'elastic.out(1,.5)' });
+            var qrx = gsap.quickTo(btn, 'rotationX', { duration: .44, ease: 'power3.out' });
+            var qry = gsap.quickTo(btn, 'rotationY', { duration: .44, ease: 'power3.out' });
+            gsap.set(btn, { perspective: 700 });
+
+            btn.addEventListener('pointermove', function (e) {
+                if (state !== 'idle') return;
+                var r = btn.getBoundingClientRect();
+                var px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+                var dx = (px - .5) * 2, dy = (py - .5) * 2;
+                qx(dx * 5); qy(dy * 4); qrx(dy * -6); qry(dx * 8);
+                glassEl.style.setProperty('--fx', (50 - dx * 22) + '%');
+                glassEl.style.setProperty('--fy', (28 - dy * 16) + '%');
+                glassEl.style.setProperty('--fresnel', (Math.abs(dx) * .55 + Math.abs(dy) * .38) + '');
+                sheenEl.style.setProperty('--sheen-x', (px * 132 - 22) + '%');
+                gsap.to(btn, { '--intensity': 1, duration: .22, overwrite: 'auto' });
+            });
+            btn.addEventListener('pointerleave', function () {
+                qx(0); qy(0); qrx(0); qry(0);
+                glassEl.style.setProperty('--fresnel', '0');
+                gsap.to(btn, { '--intensity': 0, duration: .9, overwrite: 'auto' });
+            });
+
+            btn.addEventListener('pointerdown', function () {
+                if (state !== 'idle') return;
+                gsap.to(btn, { scaleX: .972, scaleY: .958, skewX: 1.5, duration: .09, ease: 'power3.in', overwrite: 'auto' });
+                gsap.to(glassEl, { boxShadow: 'inset 0 2.5px 2px rgba(255,255,255,.32),inset 0 -7px 16px rgba(0,0,0,.55),0 8px 22px -8px rgba(0,0,0,.8),0 1px 5px rgba(0,0,0,.5)', duration: .09 });
+            });
+            ['pointerup', 'pointercancel'].forEach(function (ev) {
+                btn.addEventListener(ev, function () {
+                    gsap.to(btn, { scaleX: 1, scaleY: 1, skewX: 0, duration: .55, ease: 'elastic.out(1,.38)', overwrite: 'auto' });
+                    gsap.to(glassEl, { boxShadow: 'inset 0 1.5px 1px rgba(255,255,255,.26),inset 0 -14px 22px rgba(0,0,0,.3),0 22px 52px -16px rgba(0,0,0,.72),0 2px 12px rgba(0,0,0,.38)', duration: .4 });
+                });
+            });
+
+            var STEPS = [
+                { p: 3, s: 'Preparing…' },
+                { p: 17, s: 'Preparing…' },
+                { p: 36, s: 'Optimizing…' },
+                { p: 55, s: 'Optimizing…' },
+                { p: 71, s: 'Downloading…' },
+                { p: 85, s: 'Downloading…' },
+                { p: 96, s: 'Verifying…' },
+                { p: 100, s: 'Complete' }
+            ];
+
+            function run() {
+                if (state !== 'idle') return;
+                state = 'busy';
+                btn.classList.remove('idle');
+
+                var prog = { v: 0 };
+                var tl = gsap.timeline();
+
+                tl
+                    .to(btn, { scale: .9, skewX: -1.2, duration: .11, ease: 'power3.in' })
+                    .to(btn, { scaleX: 1.18, scaleY: .82, skewX: 0, duration: .2, ease: 'power3.out' })
+                    .to(btn, { scaleX: 1, scaleY: 1, duration: .65, ease: 'elastic.out(1,.38)' })
+                    .to(btn, { width: 92, height: 92, duration: .58, ease: 'power3.inOut' }, '<.08')
+                    .to([iconDownload, dlLabel], { opacity: 0, y: 12, scale: .52, duration: .17, ease: 'power2.in' }, '<')
+                    .to(ring, { opacity: 1, duration: .32, ease: 'power1.out' }, '<.12')
+                    .to(dlPercent, { opacity: 1, duration: .25 }, '<.06')
+                    .call(function () { setStatus('Preparing…') });
+
+                STEPS.forEach(function (step, i) {
+                    var dur = .14 + Math.random() * .28;
+                    tl.to(prog, {
+                        v: step.p, duration: dur,
+                        ease: i === STEPS.length - 1 ? 'power2.out' : 'power1.inOut',
+                        onUpdate: function () {
+                            var f = prog.v / 100;
+                            ringProg.style.strokeDashoffset = CIRC * (1 - f);
+                            dlPercent.textContent = Math.round(prog.v) + '%';
+                            gsap.set(btn, { '--intensity': .18 + f * .82 });
+                            setBgEnergy(f);
+                        },
+                        onStart: function () {
+                            setStatus(step.s);
+                            gsap.to(cometWrap, { rotation: (step.p / 100) * 360, duration: dur, ease: 'power1.inOut' });
+                        }
+                    });
+                    if (i < STEPS.length - 1 && Math.random() > .52) {
+                        tl.to({}, { duration: .04 + Math.random() * .1 });
+                    }
+                });
+
+                tl
+                    .call(function () {
+                        aurora.classList.add('is-success');
+                        gsap.to(btn, { '--ring-color': '#ffd97d', duration: .35 });
+                        gsap.to(ring, {
+                            filter: 'drop-shadow(0 0 10px rgba(255,217,125,.85)) drop-shadow(0 0 26px rgba(255,217,125,.4))',
+                            duration: .35
+                        });
+                        setStatus('Verifying…');
+                    })
+                    .to(ring, { scale: 1.04, duration: .14, ease: 'power2.out' }, '+=.08')
+                    .to(ring, { scale: 1, duration: .18, ease: 'power2.in' })
+                    .to(ring, { scale: 1.07, duration: .13, ease: 'power2.out' })
+                    .to(ring, { scale: 1, duration: .2, ease: 'power2.in' })
+                    .to(ring, { scale: 1.11, duration: .16, ease: 'power3.out' })
+                    .to({}, { duration: .22 })
+                    .call(function () { supernova() })
+                    .to(ring, { scale: .88, duration: .08, ease: 'power4.in' })
+                    .to(ring, { scale: 1, duration: .7, ease: 'elastic.out(1,.32)' })
+                    .to(dlPercent, { opacity: 0, scale: .45, y: -8, duration: .15, ease: 'power3.in' }, '<')
+                    .call(function () {
+                        gsap.to(btn, { '--ring-color': '#3eeb9e', duration: .5 });
+                        gsap.to(ring, { filter: 'drop-shadow(0 0 7px rgba(62,235,158,.75))', duration: .5 });
+                        setStatus('Download complete', true);
+                    }, [], '+=.06')
+                    .set(checkSvg, { opacity: 1 }, '<.02')
+                    .fromTo(checkPath,
+                        { strokeDashoffset: 30 },
+                        { strokeDashoffset: 0, duration: .48, ease: 'power2.inOut' }, '<.04')
+                    .to(checkPath, { strokeWidth: 3.4, duration: .09, ease: 'power2.out' }, '>')
+                    .to(checkPath, { strokeWidth: 2.4, duration: .35, ease: 'elastic.out(1,.45)' })
+                    .to(ring, { opacity: 0, duration: .28, ease: 'power1.in' }, '+=.48')
+                    .to(btn, { scaleX: 1.08, scaleY: .88, duration: .14, ease: 'power2.in' }, '<.06')
+                    .to(btn, { width: 222, height: 66, scaleX: 1, scaleY: 1, duration: .6, ease: 'back.out(1.6)' }, '<.06')
+                    .call(function () { dlLabel.textContent = 'Open File' })
+                    .fromTo(dlLabel, { opacity: 0, y: 8, scale: .82 }, { opacity: 1, y: 0, scale: 1, duration: .42, ease: 'back.out(2.6)' }, '<.2')
+                    .call(function () {
+                        state = 'done';
+                        btn.classList.add('idle');
+                        setStatus('Saved to Downloads', true);
+                    });
+            }
+
+            function resetToIdle() {
+                if (state !== 'done') return;
+                state = 'idle';
+                aurora.classList.remove('is-success');
+                gsap.to(btn, { '--ring-color': '#5fd4ff', duration: .38 });
+                gsap.to(ring, { filter: 'drop-shadow(0 0 7px rgba(95,212,255,.7))', duration: .38 });
+                setBgEnergy(0);
+
+                gsap.timeline()
+                    .to(btn, { scale: .91, duration: .1, ease: 'power3.in' })
+                    .to(btn, { scale: 1, duration: .55, ease: 'back.out(2.2)' })
+                    .to(checkSvg, { opacity: 0, scale: .4, duration: .18, ease: 'power2.in' }, '<')
+                    .set(checkPath, { strokeDashoffset: 30, strokeWidth: 2.4 })
+                    .set(checkSvg, { scale: 1 })
+                    .call(function () { dlLabel.textContent = 'Download' })
+                    .fromTo([iconDownload, dlLabel], { opacity: 0, y: 10, scale: .7 }, { opacity: 1, y: 0, scale: 1, duration: .42, ease: 'back.out(2.2)' }, '<.06')
+                    .call(function () {
+                        dlPercent.textContent = '0%';
+                        ringProg.style.strokeDashoffset = CIRC;
+                        gsap.set(cometWrap, { rotation: 0 });
+                        setStatus('Ready when you are');
+                    });
+            }
+
+            btn.addEventListener('click', function () {
+                if (state === 'idle') run();
+                else if (state === 'done') resetToIdle();
+            });
+            btn.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); btn.click() }
+            });
+
+        })();
+    </script>
+</body>
+
+</html>
